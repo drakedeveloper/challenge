@@ -1,0 +1,28 @@
+# Core ML
+torch==2.2.2
+torchvision==0.17.2
+numpy==1.26.4
+scikit-learn==1.4.2
+Pillow==10.3.0
+
+# MLOps
+dvc==3.66.1
+dvc-s3==3.3.0
+mlflow==2.19.0
+zenml==0.70.0
+evidently==0.4.30
+
+# Data
+pandas==2.2.2
+pyarrow==14.0.2
+
+# Serving/Export
+onnx==1.16.0
+onnxruntime==1.18.0
+
+# Utils
+python-dotenv==1.0.1
+boto3==1.34.69
+tqdm==4.66.4
+matplotlib==3.8.4
+seaborn==0.13.2

@@ -1,0 +1,2 @@
+from src.pipelines.training_pipeline import training_pipeline
+from src.pipelines.monitoring_pipeline import monitoring_pipeline

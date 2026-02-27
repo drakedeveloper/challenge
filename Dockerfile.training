@@ -1,0 +1,32 @@
+FROM pytorch/pytorch:2.2.2-cuda12.1-cudnn8-runtime
+
+WORKDIR /app
+
+# System dependencies
+RUN apt-get update && apt-get install -y \
+    git \
+    curl \
+    wget \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install DVC with S3 support
+RUN pip install --no-cache-dir \
+    dvc==3.66.1 \
+    dvc-s3==3.3.0
+
+# Copy and install requirements
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy source code
+COPY src/ ./src/
+COPY run_training.py .
+COPY .env .
+
+# DVC config
+COPY .dvc/ .dvc/
+
+# Create necessary directories
+RUN mkdir -p data/raw models monitoring_reports
+
+CMD ["python", "run_training.py"]
