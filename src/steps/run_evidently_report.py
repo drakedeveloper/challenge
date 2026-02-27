@@ -14,8 +14,8 @@ from evidently.metric_preset import (
 )
 from evidently.metrics import (
     DatasetDriftMetric,
-    DatasetMissingValuesSummaryMetric,
 )
+from evidently.pipeline.column_mapping import ColumnMapping
 
 import mlflow
 from zenml import step
@@ -41,10 +41,10 @@ def _build_reference_df(data_dir: str, n: int = 1000) -> pd.DataFrame:
         probs = probs / probs.sum()
 
         record = {
-            "true_label":      CIFAR10_CLASSES[true_idx],
-            "predicted_label": CIFAR10_CLASSES[pred_idx],
-            "confidence":      round(float(probs.max()), 4),
-            "correct":         int(true_idx == pred_idx),
+            "target":      CIFAR10_CLASSES[true_idx],
+            "prediction":  CIFAR10_CLASSES[pred_idx],
+            "confidence":  round(float(probs.max()), 4),
+            "correct":     int(true_idx == pred_idx),
         }
         for j, cls in enumerate(CIFAR10_CLASSES):
             record[f"prob_{cls}"] = round(float(probs[j]), 4)
@@ -73,46 +73,57 @@ def run_evidently_report(
     # Drop timestamp if present
     current_df = current_df.drop(columns=["timestamp"], errors="ignore")
 
-    prob_cols = [f"prob_{cls}" for cls in CIFAR10_CLASSES]
+    # Rename columns to match Evidently's expected names
+    current_df = current_df.rename(columns={
+        "true_label":      "target",
+        "predicted_label": "prediction",
+    })
 
-    # ── Evidently Report ──────────────────────────────────
+    # Column mapping for Evidently
+    column_mapping = ColumnMapping(
+        target="target",
+        prediction="prediction",
+        numerical_features=["confidence"] + [f"prob_{cls}" for cls in CIFAR10_CLASSES],
+        categorical_features=[],
+    )
+
+    # ── Evidently Report ──────────────────────────────────────────────
     report = Report(metrics=[
         DataDriftPreset(),
         DataQualityPreset(),
         ClassificationPreset(),
         DatasetDriftMetric(),
-        DatasetMissingValuesSummaryMetric(),
     ])
 
     report.run(
         reference_data=reference_df,
         current_data=current_df,
-        column_mapping=None,
+        column_mapping=column_mapping,
     )
 
     # Save HTML report
-    report_dir  = Path("./monitoring_reports")
+    report_dir = Path("./monitoring_reports")
     report_dir.mkdir(exist_ok=True)
-    html_path   = str(report_dir / "evidently_report.html")
-    json_path   = str(report_dir / "evidently_report.json")
+    html_path  = str(report_dir / "evidently_report.html")
+    json_path  = str(report_dir / "evidently_report.json")
 
     report.save_html(html_path)
     report.save_json(json_path)
 
     # Extract drift summary
-    report_dict  = report.as_dict()
-    drift_result = report_dict["metrics"][3]["result"]  # DatasetDriftMetric
+    report_dict         = report.as_dict()
+    drift_result        = report_dict["metrics"][3]["result"]  # DatasetDriftMetric
     drift_detected      = drift_result.get("dataset_drift", False)
     drift_share         = drift_result.get("share_of_drifted_columns", 0.0)
     number_of_drifted   = drift_result.get("number_of_drifted_columns", 0)
 
     drift_summary = {
-        "drift_detected":           drift_detected,
-        "drift_share":              round(drift_share, 4),
+        "drift_detected":            drift_detected,
+        "drift_share":               round(drift_share, 4),
         "number_of_drifted_columns": number_of_drifted,
-        "current_accuracy":         round(current_df["correct"].mean() * 100, 2),
-        "html_report_path":         html_path,
-        "json_report_path":         json_path,
+        "current_accuracy":          round(current_df["correct"].mean() * 100, 2),
+        "html_report_path":          html_path,
+        "json_report_path":          json_path,
     }
 
     logger.info(f"Drift detected: {drift_detected}")

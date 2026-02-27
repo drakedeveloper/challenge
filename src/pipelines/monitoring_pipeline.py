@@ -9,11 +9,9 @@ from src.steps.store_monitoring_artifacts import store_monitoring_artifacts
 def monitoring_pipeline(
     model_path: str = "./models/best_model.pth",
     data_dir:   str = "./data/raw",
-    eval_metrics: dict = None,
-):
-    if eval_metrics is None:
-        eval_metrics = {"run_id": "latest", "test_acc": 0.0}
+    eval_metrics: dict = {"run_id": "latest", "test_acc": 0.0},):
 
+   
     # Step 1 — collect inference logs
     inference_log_path = collect_inference_data(
         model_path=model_path,
