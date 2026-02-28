@@ -1,0 +1,10 @@
+{
+  "drift_detected": false,
+  "drift_share": 0.0,
+  "number_of_drifted_columns": 0,
+  "current_accuracy": 91.7,
+  "html_report_path": "monitoring_reports/evidently_report.html",
+  "json_report_path": "monitoring_reports/evidently_report.json",
+  "should_retrain": false,
+  "timestamp": "20260228_000456"
+}

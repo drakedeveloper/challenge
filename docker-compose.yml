@@ -1,6 +1,8 @@
+version: "3.9"
+
 services:
 
-  # ── MinIO (local S3 for DVC) ──────────────────────────────
+  # ── MinIO (local S3 for DVC / MLflow) ──────────────────────────────
   minio:
     image: minio/minio:latest
     container_name: minio
@@ -15,11 +17,11 @@ services:
       - minio_data:/data
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
-  # ── MinIO bucket setup ────────────────────────────────────
+  # ── MinIO bucket setup ─────────────────────────────────────────────
   minio-setup:
     image: minio/mc:latest
     container_name: minio-setup
@@ -37,14 +39,15 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
 
-  # ── MLflow tracking server ────────────────────────────────
+  # ── MLflow tracking server ─────────────────────────────────────────
   mlflow:
     image: ghcr.io/mlflow/mlflow:v2.19.0
     container_name: mlflow
     ports:
       - "5000:5000"
     depends_on:
-      - minio
+      minio:
+        condition: service_healthy
     environment:
       MLFLOW_S3_ENDPOINT_URL: ${MINIO_ENDPOINT}
       AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
@@ -58,7 +61,7 @@ services:
     volumes:
       - mlflow_data:/mlflow
 
-  # ── ZenML server ──────────────────────────────────────────
+  # ── ZenML server ───────────────────────────────────────────────────
   zenml:
     image: zenmldocker/zenml-server:0.93.3
     container_name: zenml
@@ -73,12 +76,12 @@ services:
     volumes:
       - zenml_data:/zenml
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/v1/info"]
       interval: 30s
       timeout: 10s
-      retries: 5
+      retries: 10
 
-  # ── Training pipeline ─────────────────────────────────────
+  # ── Training pipeline ──────────────────────────────────────────────
   training:
     build:
       context: .
@@ -88,7 +91,7 @@ services:
       mlflow:
         condition: service_started
       zenml:
-        condition: service_healthy
+        condition: service_started
       minio-setup:
         condition: service_completed_successfully
     environment:
@@ -109,12 +112,6 @@ services:
       - ./src:/app/src
       - ./monitoring_reports:/app/monitoring_reports
       - models_data:/app/models
-    healthcheck:
-      test: ["CMD", "test", "-f", "/app/models/best_model.pth"]
-      interval: 30s
-      timeout: 10s
-      retries: 100
-      start_period: 120s
     deploy:
       resources:
         reservations:
@@ -123,7 +120,7 @@ services:
               count: 1
               capabilities: [gpu]
 
-  # ── Monitoring pipeline ───────────────────────────────────
+  # ── Monitoring pipeline ────────────────────────────────────────────
   monitoring:
     build:
       context: .
@@ -133,7 +130,7 @@ services:
       mlflow:
         condition: service_started
       zenml:
-        condition: service_healthy
+        condition: service_started
     environment:
       MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI}
       MLFLOW_S3_ENDPOINT_URL: ${MINIO_ENDPOINT}
@@ -147,6 +144,7 @@ services:
       - ./monitoring_reports:/app/monitoring_reports
       - models_data:/app/models
 
+# ── Volumes ─────────────────────────────────────────────────────────
 volumes:
   minio_data:
   mlflow_data:
