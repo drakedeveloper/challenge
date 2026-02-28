@@ -1,3 +1,5 @@
+
+CHECK demo.mp4
 # OpenMLOps Challenge — CIFAR-10 CNN Classifier with Full MLOps Pipeline
 
 > **Ecole Polytechnique de Sousse — MLOps Challenge**
