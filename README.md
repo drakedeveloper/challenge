@@ -89,7 +89,7 @@ mlopen/
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/mlopen.git
+git clone https://github.com/drakedeveloper/challenge.git
 cd mlopen
 ```
 
